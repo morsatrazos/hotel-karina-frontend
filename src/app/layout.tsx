@@ -45,7 +45,7 @@ export default function RootLayout({
       </head>
       <body className="bg-karina-charcoal text-karina-charcoal font-sans font-['Manrope'] font-manrope antialiased selection:bg-karina-mustard selection:text-karina-charcoal">
         {children}
-        <Script src="/assets/js/main.js?v=20261026-4" strategy="afterInteractive" />
+        <Script src="/assets/js/main.js?v=20261210-1" strategy="afterInteractive" />
       </body>
     </html>
   );

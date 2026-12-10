@@ -1468,15 +1468,40 @@ export default function HomePage() {
                 </a>
               </div>
 
-              {/* Email central */}
-              <div className="pt-1 flex items-center gap-2">
-                <i className="fa-solid fa-envelope text-[#FFD573] text-xs" />
-                <a
-                  href="mailto:contacto@hoteleskarina.com"
-                  className="karina-email-link hover:text-white transition-colors text-[11px]"
-                >
-                  contacto@hoteleskarina.com
-                </a>
+              {/* Correos de Recepción por Sede */}
+              <div className="pt-1.5 space-y-1.5 border-t border-white/10">
+                <p className="font-bold text-white/90 text-[10px] uppercase tracking-wider flex items-center gap-1.5">
+                  <i className="fa-solid fa-envelope text-[#FFD573] text-[10px]" /> Recepción por Sede:
+                </p>
+                <div className="space-y-1 text-[11px]">
+                  <div>
+                    <span className="text-white/60 text-[10px] block">Maturín:</span>
+                    <a
+                      href="mailto:recepcionmaturin@grupokvzla.com"
+                      className="hover:text-white transition-colors break-all"
+                    >
+                      recepcionmaturin@grupokvzla.com
+                    </a>
+                  </div>
+                  <div>
+                    <span className="text-white/60 text-[10px] block">Punta de Mata:</span>
+                    <a
+                      href="mailto:recepcionpuntademata@grupokvzla.com"
+                      className="hover:text-white transition-colors break-all"
+                    >
+                      recepcionpuntademata@grupokvzla.com
+                    </a>
+                  </div>
+                  <div>
+                    <span className="text-white/60 text-[10px] block">El Tigre / Guanipa:</span>
+                    <a
+                      href="mailto:recepcionguanipa@grupokvzla.com"
+                      className="hover:text-white transition-colors break-all"
+                    >
+                      recepcionguanipa@grupokvzla.com
+                    </a>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

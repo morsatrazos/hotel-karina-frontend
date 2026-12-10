@@ -2,7 +2,11 @@
 // CONFIGURACIÓN CENTRALIZADA GRUPO KARIÑA
 // ==========================================
 window.KARINA_CONFIG = {
-  contactEmail: "contacto@hoteleskarina.com",
+  emails: {
+    maturin: "recepcionmaturin@grupokvzla.com",
+    puntaDeMata: "recepcionpuntademata@grupokvzla.com",
+    elTigre: "recepcionguanipa@grupokvzla.com"
+  },
   social: {
     instagramGeneral: "https://instagram.com/hoteleskarina",
     instagramMaturin: "https://instagram.com/hotelkarina.maturin",
@@ -16,6 +20,7 @@ window.KARINA_CONFIG = {
       address: "Etapa II, Macroparcela MC-30, Urbanización Palma Real, Maturín, Monagas",
       phone: "+58 424-9169610",
       whatsapp: "https://wa.me/584249169610",
+      email: "recepcionmaturin@grupokvzla.com",
       padelPhone: "+58 414-1908421",
       padelWhatsapp: "https://wa.me/584141908421",
       instagram: "@hotelkarina.maturin",
@@ -26,6 +31,7 @@ window.KARINA_CONFIG = {
       address: "A 100 m del Balancín Tricolor, Av. Ruiz Pineda con Calle 23 de Enero, El Tigre, Anzoátegui",
       phone: "+58 424-9559213",
       whatsapp: "https://wa.me/584249559213",
+      email: "recepcionguanipa@grupokvzla.com",
       instagram: "@hotelkarina.guanipa",
       instagramUrl: "https://instagram.com/hotelkarina.guanipa"
     },
@@ -34,6 +40,7 @@ window.KARINA_CONFIG = {
       address: "Sector Zona Industrial, Ramal 7, Punta de Mata, Monagas",
       phone: "+58 424-9396445",
       whatsapp: "https://wa.me/584249396445",
+      email: "recepcionpuntademata@grupokvzla.com",
       instagram: "@hotelkarina.ptamata",
       instagramUrl: "https://instagram.com/hotelkarina.ptamata"
     }
@@ -43,14 +50,6 @@ window.KARINA_CONFIG = {
 function initKarinaSite() {
   if (window.__karinaSiteInitialized) return;
   window.__karinaSiteInitialized = true;
-
-  // Sincronizar dinámicamente enlaces de email con clase .karina-email-link
-  document.querySelectorAll('.karina-email-link').forEach(link => {
-    link.href = `mailto:${window.KARINA_CONFIG.contactEmail}`;
-    if (!link.hasChildNodes() || link.textContent.includes('@')) {
-      link.textContent = window.KARINA_CONFIG.contactEmail;
-    }
-  });
 
   // ==========================================
   // 0. CONTROL DE HERO VIDEO Y AUTOPLAY MÓVIL
@@ -146,9 +145,11 @@ function initKarinaSite() {
   // CONFIGURACIÓN CENTRALIZADA DE CONTACTO
   // ==========================================
   const KARINA_CONFIG = {
-    contactEmail: 'contacto@hoteleskarina.com',
-    reservasEmail: 'reservas@hoteleskarina.com',
-    corporativoEmail: 'corporativo@hoteleskarina.com',
+    emails: {
+      maturin: 'recepcionmaturin@grupokvzla.com',
+      puntaDeMata: 'recepcionpuntademata@grupokvzla.com',
+      elTigre: 'recepcionguanipa@grupokvzla.com'
+    },
     instagramGeneral: '@hoteleskarina',
     instagramGeneralUrl: 'https://instagram.com/hoteleskarina',
     sedes: {
@@ -452,6 +453,11 @@ function initKarinaSite() {
     }
   };
 
+  function isViveLightboxOpen() {
+    const viveModal = document.getElementById('vive-lightbox-modal');
+    return Boolean(viveModal && viveModal.classList.contains('is-open'));
+  }
+
   function isLightboxOpen() {
     const modernModal = document.getElementById('lightbox-modal');
     if (modernModal && modernModal.classList.contains('opacity-100') && !modernModal.classList.contains('pointer-events-none')) {
@@ -468,7 +474,7 @@ function initKarinaSite() {
   if (!window.__karinaKeydownBound) {
     window.__karinaKeydownBound = true;
     document.addEventListener('keydown', (e) => {
-      // 1. Prioridad máxima: Lightbox oscuro ampliado
+      // 1A. Prioridad máxima: Lightbox oscuro ampliado (#lightbox-modal)
       if (isLightboxOpen()) {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -483,6 +489,26 @@ function initKarinaSite() {
         if (e.key === 'ArrowRight') {
           e.preventDefault();
           if (typeof window.navigateLightbox === 'function') window.navigateLightbox(1);
+          return;
+        }
+        return;
+      }
+
+      // 1B. Prioridad máxima: Lightbox de ¡Vive Kariña! (#vive-lightbox-modal)
+      if (isViveLightboxOpen()) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          if (typeof window.closeViveLightbox === 'function') window.closeViveLightbox();
+          return;
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          if (typeof window.navigateViveLightbox === 'function') window.navigateViveLightbox(-1);
+          return;
+        }
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          if (typeof window.navigateViveLightbox === 'function') window.navigateViveLightbox(1);
           return;
         }
         return;
@@ -1349,23 +1375,49 @@ function initKarinaSite() {
     }
   ];
 
+  function normalizeSede(value) {
+    if (!value) return null;
+    const norm = String(value)
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, '-')
+      .trim();
+    if (norm.includes('maturin')) return 'maturin';
+    if (norm.includes('el-tigre') || norm.includes('eltigre') || norm.includes('tigre') || norm.includes('guanipa')) return 'el-tigre';
+    if (norm.includes('punta-de-mata') || norm.includes('puntademata') || norm.includes('ptamata') || norm.includes('ptmata')) return 'punta-de-mata';
+    return null;
+  }
+
   function detectCurrentSede() {
-    const path = window.location.pathname.toLowerCase();
-    if (path.includes('maturin')) return 'maturin';
-    if (path.includes('el-tigre') || path.includes('guanipa')) return 'el-tigre';
-    if (path.includes('punta-de-mata')) return 'punta-de-mata';
+    const fromPath = normalizeSede(window.location.pathname);
+    if (fromPath) return fromPath;
+    const fromHref = normalizeSede(window.location.href);
+    if (fromHref) return fromHref;
     return null;
   }
 
   function normalizeSuiteId(id) {
     if (!id) return id;
+    const clean = String(id)
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, '-')
+      .trim();
     const aliases = {
       'premium-el-tigre': 'premium-eltigre',
+      'premium-guanipa': 'premium-eltigre',
       'estandar-el-tigre': 'estandar-eltigre',
+      'estandar-guanipa': 'estandar-eltigre',
       'premium-punta-de-mata': 'premium-ptamata',
-      'estandar-punta-de-mata': 'estandar-ptamata'
+      'premium-puntademata': 'premium-ptamata',
+      'premium-ptmata': 'premium-ptamata',
+      'estandar-punta-de-mata': 'estandar-ptamata',
+      'estandar-puntademata': 'estandar-ptamata',
+      'estandar-ptmata': 'estandar-ptamata'
     };
-    return aliases[id] || id;
+    return aliases[clean] || clean;
   }
 
   const initialPageSede = detectCurrentSede();
@@ -1419,13 +1471,25 @@ function initKarinaSite() {
     });
   };
 
-  window.openSuiteModalById = function(id) {
+  window.openSuiteModalById = function(id, explicitSede) {
     const canonicalId = normalizeSuiteId(id);
-    const targetSuite = catalogSuitesData.find(s => s.id === canonicalId);
+    const pageSede = normalizeSede(explicitSede) || detectCurrentSede();
+    let targetSuite = catalogSuitesData.find(s => s.id === canonicalId);
+
+    // Respaldo resiliente por sede si el id no coincidiera exactamente
+    if (!targetSuite && pageSede) {
+      const sedeSuites = catalogSuitesData.filter(s => s.sede === pageSede);
+      if (sedeSuites.length > 0) {
+        const isEstandar = canonicalId && canonicalId.includes('estandar');
+        const isTriple = canonicalId && canonicalId.includes('triple');
+        targetSuite =
+          sedeSuites.find(s => (isTriple ? s.id.startsWith('triple') : isEstandar ? s.id.startsWith('estandar') : s.id.startsWith('premium'))) ||
+          sedeSuites[0];
+      }
+    }
     if (!targetSuite) return;
 
     // Aislamiento estricto por sede activa:
-    const pageSede = detectCurrentSede();
     const targetSede = pageSede || targetSuite.sede;
 
     // Filtrar arreglo exclusivamente a las suites de la sede activa
@@ -1434,7 +1498,7 @@ function initKarinaSite() {
       activeModalSuites = [targetSuite];
     }
 
-    const idx = activeModalSuites.findIndex(s => s.id === canonicalId);
+    const idx = activeModalSuites.findIndex(s => s.id === targetSuite.id);
     activeModalSuiteIndex = idx !== -1 ? idx : 0;
     activeModalGalleryIndex = 0;
     updateSuiteModalData();
@@ -2005,22 +2069,171 @@ function initKarinaSite() {
   // Alias para compatibilidad con el botón HTML
   window.loadMoreViveMoments = window.handleLoadMore;
 
+  let viveLightboxItems = [];
+  let viveLightboxIndex = 0;
+
+  function parseViveOnclickAttr(el) {
+    if (!el || !el.getAttribute) return null;
+    const attr = el.getAttribute('onclick');
+    if (!attr || !attr.includes('openViveLightbox(')) return null;
+    const match = attr.match(/openViveLightbox\(([\s\S]*?)\)/);
+    if (!match || !match[1]) return null;
+    const args = [];
+    const argRegex = /'((?:\\'|[^'])*)'|"((?:\\"|[^"])*)"/g;
+    let m;
+    while ((m = argRegex.exec(match[1])) !== null) {
+      args.push((m[1] !== undefined ? m[1] : m[2]).replace(/\\'/g, "'").replace(/\\"/g, '"'));
+    }
+    if (!args[0]) return null;
+    return {
+      src: args[0],
+      caption: args[1] || '',
+      type: args[2] || 'photo',
+      sede: args[3] || 'Kariña'
+    };
+  }
+
+  function collectVisibleViveItems() {
+    const grid = document.getElementById('vive-bento-grid');
+    if (!grid) return [];
+
+    const cards = Array.from(grid.querySelectorAll('.vive-item')).filter(card => {
+      if (card.style.display === 'none') return false;
+      const computed = window.getComputedStyle(card);
+      return computed.display !== 'none' && computed.visibility !== 'hidden';
+    });
+
+    const items = [];
+    const seen = new Set();
+
+    cards.forEach(card => {
+      let parsed = parseViveOnclickAttr(card);
+      if (!parsed) {
+        const innerTrigger = card.querySelector('[onclick*="openViveLightbox("]');
+        if (innerTrigger) parsed = parseViveOnclickAttr(innerTrigger);
+      }
+      if (!parsed) {
+        const img = card.querySelector('img');
+        const heading = card.querySelector('h3, h4');
+        if (img && img.src) {
+          parsed = {
+            src: img.src,
+            caption: (heading && heading.textContent.trim()) || img.alt || 'Momento Kariña',
+            type: 'photo',
+            sede: 'Kariña'
+          };
+        }
+      }
+      if (parsed && parsed.src) {
+        const key = normalizeImgUrl(parsed.src);
+        if (!seen.has(key)) {
+          seen.add(key);
+          items.push(parsed);
+        }
+      }
+    });
+
+    return items;
+  }
+
+  function ensureViveLightboxControls(modal) {
+    if (!modal) return;
+    if (!modal.dataset.swipeBound) {
+      modal.dataset.swipeBound = 'true';
+      let vTouchStartX = 0;
+      modal.addEventListener('touchstart', (e) => {
+        if (e.changedTouches && e.changedTouches[0]) {
+          vTouchStartX = e.changedTouches[0].screenX;
+        }
+      }, { passive: true });
+      modal.addEventListener('touchend', (e) => {
+        if (!isViveLightboxOpen() || viveLightboxItems.length <= 1) return;
+        if (e.changedTouches && e.changedTouches[0]) {
+          const diff = e.changedTouches[0].screenX - vTouchStartX;
+          if (diff > 45) window.navigateViveLightbox(-1);
+          else if (diff < -45) window.navigateViveLightbox(1);
+        }
+      }, { passive: true });
+    }
+  }
+
+  function renderViveLightboxSlide() {
+    const modal = document.getElementById('vive-lightbox-modal');
+    if (!modal || viveLightboxItems.length === 0) return;
+
+    const current = viveLightboxItems[viveLightboxIndex] || viveLightboxItems[0];
+    const imgEl = modal.querySelector('#lightbox-img') || document.getElementById('lightbox-img');
+    const captionEl = modal.querySelector('#lightbox-caption') || document.getElementById('lightbox-caption');
+    const sedeEl = modal.querySelector('#lightbox-sede') || document.getElementById('lightbox-sede');
+    const counterEl = modal.querySelector('#vive-lightbox-counter');
+    const prevBtn = modal.querySelector('#vive-lightbox-prev');
+    const nextBtn = modal.querySelector('#vive-lightbox-next');
+
+    if (imgEl) {
+      imgEl.src = current.src;
+      imgEl.alt = current.caption || 'Momento Kariña';
+    }
+    if (captionEl) captionEl.textContent = current.caption || '';
+    if (sedeEl) sedeEl.textContent = current.sede || 'Kariña';
+
+    const hasMultiple = viveLightboxItems.length > 1;
+    if (counterEl) {
+      if (hasMultiple) {
+        counterEl.textContent = `${viveLightboxIndex + 1} / ${viveLightboxItems.length}`;
+        counterEl.classList.remove('hidden');
+      } else {
+        counterEl.classList.add('hidden');
+      }
+    }
+
+    [prevBtn, nextBtn].forEach(btn => {
+      if (!btn) return;
+      if (hasMultiple) {
+        btn.classList.remove('hidden');
+        btn.classList.add('flex');
+      } else {
+        btn.classList.add('hidden');
+        btn.classList.remove('flex');
+      }
+    });
+  }
+
+  window.navigateViveLightbox = function(dir) {
+    if (!isViveLightboxOpen() || viveLightboxItems.length <= 1) return;
+    viveLightboxIndex = (viveLightboxIndex + dir + viveLightboxItems.length) % viveLightboxItems.length;
+    renderViveLightboxSlide();
+  };
+
   window.openViveLightbox = function(src, caption, type, sede) {
     const modal = document.getElementById('vive-lightbox-modal');
-    const imgEl = document.getElementById('lightbox-img');
-    const captionEl = document.getElementById('lightbox-caption');
-    const sedeEl = document.getElementById('lightbox-sede');
+    if (!modal) return;
 
-    if (imgEl) imgEl.src = src;
-    if (captionEl) captionEl.textContent = caption;
-    if (sedeEl) sedeEl.textContent = sede || 'Kariña';
+    ensureViveLightboxControls(modal);
 
-    if (modal) modal.classList.add('is-open');
+    const visibleItems = collectVisibleViveItems();
+    const normSrc = normalizeImgUrl(src);
+    const matchedIdx = visibleItems.findIndex(item => normalizeImgUrl(item.src) === normSrc);
+
+    if (visibleItems.length > 0 && matchedIdx !== -1) {
+      viveLightboxItems = visibleItems;
+      viveLightboxIndex = matchedIdx;
+    } else if (visibleItems.length > 0) {
+      viveLightboxItems = [{ src, caption: caption || '', type: type || 'photo', sede: sede || 'Kariña' }, ...visibleItems];
+      viveLightboxIndex = 0;
+    } else {
+      viveLightboxItems = [{ src, caption: caption || '', type: type || 'photo', sede: sede || 'Kariña' }];
+      viveLightboxIndex = 0;
+    }
+
+    renderViveLightboxSlide();
+    modal.classList.add('is-open');
+    document.body.style.overflow = 'hidden';
   };
 
   window.closeViveLightbox = function() {
     const modal = document.getElementById('vive-lightbox-modal');
     if (modal) modal.classList.remove('is-open');
+    document.body.style.overflow = '';
   };
 
   window.closeViveLightboxOnBackdrop = function(e) {
