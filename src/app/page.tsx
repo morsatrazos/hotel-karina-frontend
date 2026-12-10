@@ -2,7 +2,6 @@
 
 import React, { useEffect } from 'react';
 import { TeaserVideoPlayer } from '@/components/teaser/TeaserVideoPlayer';
-import { InstagramCta } from '@/components/teaser/InstagramCta';
 import { CorporateRatesSection } from '@/components/corporate/CorporateRatesSection';
 
 const CORPORATE_WA_URL =
@@ -700,10 +699,7 @@ export default function HomePage() {
           </div>
 
           {/* Reproductor Vertical 9:16 con Selector de 3 Capítulos (Inicia en Capítulo 03) */}
-          <TeaserVideoPlayer initialEpisodeId={3} showChaptersList={true} />
-
-          {/* CTA de Comunidad en Instagram */}
-          <InstagramCta instagramUrl="https://instagram.com/hoteleskarina" />
+          <TeaserVideoPlayer initialEpisodeId={3} showChaptersList={false} />
         </div>
       </section>
 
@@ -820,6 +816,9 @@ export default function HomePage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 text-left reveal active">
             {/* Posición 1 */}
             <div
+              data-lightbox-src="https://sdwxibeicptfevccvjmt.supabase.co/storage/v1/object/public/Assets/Bondade-Maturin/Piscina-Maturin-3.webp"
+              data-lightbox-title="Piscina & Solárium — Hotel Kariña Maturín"
+              data-lightbox-desc="Espacios al aire libre, solárium y relajación tropical"
               onClick={() =>
                 callWin(
                   'openLightbox',
@@ -848,6 +847,9 @@ export default function HomePage() {
 
             {/* Posición 2 */}
             <div
+              data-lightbox-src="https://sdwxibeicptfevccvjmt.supabase.co/storage/v1/object/public/Assets/Bondade-Maturin/MasterPadel-Maturin-1.webp"
+              data-lightbox-title="Master Pádel Maturín — Hotel Kariña"
+              data-lightbox-desc="Canchas panorámicas techadas, torneos y clínicas formativas"
               onClick={() =>
                 callWin(
                   'openLightbox',
@@ -876,6 +878,9 @@ export default function HomePage() {
 
             {/* Posición 3 */}
             <div
+              data-lightbox-src="https://sdwxibeicptfevccvjmt.supabase.co/storage/v1/object/public/Assets/Bondades-El-Tigre/Carpaccio-de-pulpo-En-El-Tigre.webp"
+              data-lightbox-title="Moriche Restaurant — Cocina de Autor"
+              data-lightbox-desc="Propuestas gastronómicas de autor, maridaje y sabores regionales"
               onClick={() =>
                 callWin(
                   'openLightbox',
@@ -927,6 +932,9 @@ export default function HomePage() {
 
             {/* Posición 5 */}
             <div
+              data-lightbox-src="https://sdwxibeicptfevccvjmt.supabase.co/storage/v1/object/public/Assets/Bondade-Maturin/Tinto-de-Verano-Master-Padel-Oh-my-bar.webp"
+              data-lightbox-title="Oh My Bar Bistro — Mixología y Coctelería"
+              data-lightbox-desc="Ambiente lounge, cócteles de autor y gastronomía bistro"
               onClick={() =>
                 callWin(
                   'openLightbox',
@@ -955,6 +963,9 @@ export default function HomePage() {
 
             {/* Posición 6 */}
             <div
+              data-lightbox-src="https://sdwxibeicptfevccvjmt.supabase.co/storage/v1/object/public/Assets/Bondades-El-Tigre/Lobby-Nocturno-Guanipa.webp"
+              data-lightbox-title="Lobby & Espacios Sociales — Hotel Kariña El Tigre"
+              data-lightbox-desc="Instalaciones modernas, confort ejecutivo y recepción 24/7"
               onClick={() =>
                 callWin(
                   'openLightbox',
@@ -1764,23 +1775,59 @@ export default function HomePage() {
       {/* ========================================== */}
       <div
         id="lightbox-modal"
-        className="fixed inset-0 z-[300] bg-black/90 backdrop-blur-md opacity-0 pointer-events-none transition-opacity duration-300 flex flex-col items-center justify-center p-4"
+        onClick={() => callWin('closeLightbox')}
+        className="fixed inset-0 z-[300] bg-black/90 backdrop-blur-md opacity-0 pointer-events-none transition-opacity duration-300 flex flex-col items-center justify-center p-4 sm:p-8"
       >
+        <div
+          id="lightbox-counter"
+          className="hidden absolute top-4 left-4 sm:top-6 sm:left-6 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-white/90 text-xs font-mono tracking-wider z-20 select-none"
+        />
         <button
           type="button"
           onClick={() => callWin('closeLightbox')}
-          className="absolute top-6 right-6 text-white/80 hover:text-white text-2xl transition-colors"
+          className="absolute top-4 right-4 sm:top-6 sm:right-6 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all z-20 focus:outline-none cursor-pointer"
           aria-label="Cerrar vista previa"
         >
-          <i className="fa-solid fa-xmark" />
+          <i className="fa-solid fa-xmark text-lg" />
         </button>
-        <img
-          id="lightbox-img"
-          src="https://sdwxibeicptfevccvjmt.supabase.co/storage/v1/object/public/Assets/Bondade-Maturin/Piscina-Maturin-3.webp"
-          alt="Vista Ampliada"
-          className="max-h-[80vh] max-w-[90vw] object-contain rounded-2xl shadow-2xl"
-        />
-        <p id="lightbox-caption" className="text-white/80 text-xs sm:text-sm font-medium mt-4 text-center max-w-xl hidden" />
+        <button
+          id="lightbox-prev"
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            callWin('navigateLightbox', -1);
+          }}
+          className="hidden absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/10 hover:bg-white/25 backdrop-blur-md border border-white/15 text-white items-center justify-center transition-all active:scale-95 z-20 focus:outline-none cursor-pointer"
+          aria-label="Fotografía anterior"
+          title="Anterior (←)"
+        >
+          <i className="fa-solid fa-chevron-left text-base" />
+        </button>
+        <button
+          id="lightbox-next"
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            callWin('navigateLightbox', 1);
+          }}
+          className="hidden absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/10 hover:bg-white/25 backdrop-blur-md border border-white/15 text-white items-center justify-center transition-all active:scale-95 z-20 focus:outline-none cursor-pointer"
+          aria-label="Siguiente fotografía"
+          title="Siguiente (→)"
+        >
+          <i className="fa-solid fa-chevron-right text-base" />
+        </button>
+        <div
+          className="relative max-w-5xl max-h-[85vh] flex flex-col items-center justify-center space-y-3"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <img
+            id="lightbox-img"
+            src="https://sdwxibeicptfevccvjmt.supabase.co/storage/v1/object/public/Assets/Bondade-Maturin/Piscina-Maturin-3.webp"
+            alt="Vista Ampliada"
+            className="max-h-[78vh] max-w-[92vw] sm:max-w-[85vw] object-contain rounded-2xl shadow-2xl border border-white/10 select-none"
+          />
+          <p id="lightbox-caption" className="text-white/90 text-xs sm:text-sm font-light text-center px-4 max-w-xl hidden" />
+        </div>
       </div>
 
       {/* ========================================== */}

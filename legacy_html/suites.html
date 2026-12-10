@@ -1018,12 +1018,13 @@
         
         <!-- Visor Izquierda -->
         <div class="md:col-span-6 space-y-4">
-          <div class="relative w-full h-[280px] sm:h-[320px] rounded-pebble overflow-hidden shadow-md bg-black/10 cursor-pointer group" onclick="openSuiteModalMainLightbox()" title="Clic para ampliar imagen">
-            <img id="suite-modal-main-img" src="" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+          <div class="relative w-full h-[280px] sm:h-[320px] rounded-pebble overflow-hidden shadow-md bg-black/10 cursor-zoom-in group" onclick="openSuiteModalMainLightbox()" title="Clic para ampliar imagen">
+            <img id="suite-modal-main-img" src="" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 cursor-zoom-in">
             <span id="suite-modal-tag" class="absolute bottom-4 left-4 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-white text-[11px]">Vista Principal</span>
-            <div class="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-              <i class="fa-solid fa-expand text-xs"></i>
-            </div>
+            <span class="absolute top-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/55 group-hover:bg-black/75 backdrop-blur-md border border-white/20 text-white text-[11px] font-medium shadow-md transition-all duration-300 pointer-events-none">
+              <i class="fa-solid fa-magnifying-glass-plus text-[11px]"></i>
+              <span>Clic para ampliar</span>
+            </span>
           </div>
 
           <!-- Miniaturas Dinámicas -->
@@ -1104,9 +1105,22 @@
   <!-- ========================================== -->
   <div id="lightbox-modal" class="fixed inset-0 z-[300] bg-black/90 backdrop-blur-md opacity-0 pointer-events-none transition-opacity duration-300 flex flex-col items-center justify-center p-4 sm:p-8" onclick="closeLightbox()">
     
+    <!-- Contador Superior Izquierdo -->
+    <div id="lightbox-counter" class="hidden absolute top-4 left-4 sm:top-6 sm:left-6 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-white/90 text-xs font-mono tracking-wider z-20 select-none"></div>
+
     <!-- Botón Cerrar Superior -->
-    <button onclick="closeLightbox()" class="absolute top-4 right-4 sm:top-6 sm:right-6 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all z-20 focus:outline-none" aria-label="Cerrar visor">
+    <button onclick="closeLightbox()" class="absolute top-4 right-4 sm:top-6 sm:right-6 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all z-20 focus:outline-none cursor-pointer" aria-label="Cerrar visor">
       <i class="fa-solid fa-xmark text-lg"></i>
+    </button>
+
+    <!-- Flecha Izquierda -->
+    <button id="lightbox-prev" type="button" onclick="event.stopPropagation(); navigateLightbox(-1)" class="hidden absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/10 hover:bg-white/25 backdrop-blur-md border border-white/15 text-white items-center justify-center transition-all active:scale-95 z-20 focus:outline-none cursor-pointer" aria-label="Fotografía anterior" title="Anterior (←)">
+      <i class="fa-solid fa-chevron-left text-base"></i>
+    </button>
+
+    <!-- Flecha Derecha -->
+    <button id="lightbox-next" type="button" onclick="event.stopPropagation(); navigateLightbox(1)" class="hidden absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/10 hover:bg-white/25 backdrop-blur-md border border-white/15 text-white items-center justify-center transition-all active:scale-95 z-20 focus:outline-none cursor-pointer" aria-label="Siguiente fotografía" title="Siguiente (→)">
+      <i class="fa-solid fa-chevron-right text-base"></i>
     </button>
 
     <!-- Contenedor Imagen + Caption -->

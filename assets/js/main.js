@@ -452,37 +452,78 @@ function initKarinaSite() {
     }
   };
 
-  // Escuchador de teclado (ESC y Flechas Lateral)
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      if (immersiveMenu && !immersiveMenu.classList.contains('opacity-0')) {
-        closeMenu();
+  function isLightboxOpen() {
+    const modernModal = document.getElementById('lightbox-modal');
+    if (modernModal && modernModal.classList.contains('opacity-100') && !modernModal.classList.contains('pointer-events-none')) {
+      return true;
+    }
+    const fundacionModal = document.getElementById('modal-lightbox');
+    if (fundacionModal && !fundacionModal.classList.contains('hidden')) {
+      return true;
+    }
+    return false;
+  }
+
+  // Escuchador de teclado unificado (ESC y Flechas Laterales con prioridad de capa)
+  if (!window.__karinaKeydownBound) {
+    window.__karinaKeydownBound = true;
+    document.addEventListener('keydown', (e) => {
+      // 1. Prioridad máxima: Lightbox oscuro ampliado
+      if (isLightboxOpen()) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          if (typeof window.closeLightbox === 'function') window.closeLightbox();
+          return;
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          if (typeof window.navigateLightbox === 'function') window.navigateLightbox(-1);
+          return;
+        }
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          if (typeof window.navigateLightbox === 'function') window.navigateLightbox(1);
+          return;
+        }
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        const menuEl = document.getElementById('immersive-menu');
+        if (menuEl && !menuEl.classList.contains('opacity-0')) {
+          menuEl.classList.add('opacity-0', 'pointer-events-none');
+          document.body.style.overflow = '';
+        }
+        const sedeModal = document.getElementById('sede-modal');
+        if (sedeModal && sedeModal.classList.contains('is-open') && typeof window.closeSedeModal === 'function') window.closeSedeModal();
+        const suiteModal = document.getElementById('suite-modal');
+        if (suiteModal && suiteModal.classList.contains('is-open') && typeof window.closeSuiteModal === 'function') window.closeSuiteModal();
+        const viveModal = document.getElementById('vive-lightbox-modal');
+        if (viveModal && viveModal.classList.contains('is-open') && typeof window.closeViveLightbox === 'function') window.closeViveLightbox();
+        const dpModal = document.getElementById('daypass-modal');
+        if (dpModal && dpModal.classList.contains('is-open') && typeof window.closeDayPassModal === 'function') window.closeDayPassModal();
+        const cartDrawer = document.getElementById('cart-drawer');
+        if (cartDrawer && !cartDrawer.classList.contains('translate-x-full') && typeof window.toggleCartDrawer === 'function') window.toggleCartDrawer(false);
+        if (typeof window.closeGastronomiaMenu === 'function') window.closeGastronomiaMenu();
+        if (typeof window.closeModal === 'function') {
+          window.closeModal('modal-video');
+          window.closeModal('modal-colaborar');
+          window.closeModal('modal-lightbox');
+        }
       }
       const sedeModal = document.getElementById('sede-modal');
-      if (sedeModal && sedeModal.classList.contains('is-open')) closeSedeModal();
+      if (sedeModal && sedeModal.classList.contains('is-open') && typeof window.navigateSedeInModal === 'function') {
+        if (e.key === 'ArrowLeft') window.navigateSedeInModal(-1);
+        if (e.key === 'ArrowRight') window.navigateSedeInModal(1);
+        return;
+      }
       const suiteModal = document.getElementById('suite-modal');
-      if (suiteModal && suiteModal.classList.contains('is-open')) closeSuiteModal();
-      const viveModal = document.getElementById('vive-lightbox-modal');
-      if (viveModal && viveModal.classList.contains('is-open')) closeViveLightbox();
-      const dpModal = document.getElementById('daypass-modal');
-      if (dpModal && dpModal.classList.contains('is-open')) closeDayPassModal();
-      const cartDrawer = document.getElementById('cart-drawer');
-      if (cartDrawer && !cartDrawer.classList.contains('translate-x-full')) toggleCartDrawer(false);
-      closeModal('modal-video');
-      closeModal('modal-colaborar');
-      closeModal('modal-lightbox');
-    }
-    const sedeModal = document.getElementById('sede-modal');
-    if (sedeModal && sedeModal.classList.contains('is-open')) {
-      if (e.key === 'ArrowLeft') navigateSedeInModal(-1);
-      if (e.key === 'ArrowRight') navigateSedeInModal(1);
-    }
-    const suiteModal = document.getElementById('suite-modal');
-    if (suiteModal && suiteModal.classList.contains('is-open')) {
-      if (e.key === 'ArrowLeft') navigateSuiteInModal(-1);
-      if (e.key === 'ArrowRight') navigateSuiteInModal(1);
-    }
-  });
+      if (suiteModal && suiteModal.classList.contains('is-open') && typeof window.navigateSuiteInModal === 'function') {
+        if (e.key === 'ArrowLeft') window.navigateSuiteInModal(-1);
+        if (e.key === 'ArrowRight') window.navigateSuiteInModal(1);
+      }
+    });
+  }
 
   // Soporte Gestual Táctil (Swipe en Móviles)
   let touchStartX = 0;
@@ -560,22 +601,285 @@ function initKarinaSite() {
   // ==========================================
   // 6. LIGHTBOX MODAL UNIVERSAL PARA IMÁGENES
   // ==========================================
-  window.openLightbox = function(srcOrEl, title = '', desc = '') {
+  let lightboxItems = [];
+  let lightboxIndex = 0;
+
+  function normalizeImgUrl(url) {
+    if (!url) return '';
+    try {
+      return decodeURI(String(url)).trim();
+    } catch (e) {
+      return String(url).trim();
+    }
+  }
+
+  function extractLightboxItemFromElement(el) {
+    if (!el) return null;
+
+    // 1. Atributos data-lightbox-* explícitos
+    if (el.dataset && el.dataset.lightboxSrc) {
+      const t = el.dataset.lightboxTitle || '';
+      const d = el.dataset.lightboxDesc || '';
+      return {
+        src: el.dataset.lightboxSrc,
+        caption: t ? (d ? `${t} — ${d}` : t) : ''
+      };
+    }
+
+    // 2. Atributo onclick="openLightbox('src', 'title', 'desc')"
+    const onclickAttr = el.getAttribute && el.getAttribute('onclick');
+    if (onclickAttr && onclickAttr.includes('openLightbox(')) {
+      const match = onclickAttr.match(/openLightbox\(([\s\S]*?)\)/);
+      if (match && match[1]) {
+        const args = [];
+        const argRegex = /'((?:\\'|[^'])*)'|"((?:\\"|[^"])*)"/g;
+        let m;
+        while ((m = argRegex.exec(match[1])) !== null) {
+          args.push((m[1] !== undefined ? m[1] : m[2]).replace(/\\'/g, "'").replace(/\\"/g, '"'));
+        }
+        if (args[0]) {
+          const t = args[1] || '';
+          const d = args[2] || '';
+          return {
+            src: args[0],
+            caption: t ? (d ? `${t} — ${d}` : t) : ''
+          };
+        }
+      }
+    }
+
+    // 3. Fallback a <img> interno
+    const img = el.tagName === 'IMG' ? el : (el.querySelector ? el.querySelector('img') : null);
+    if (img && img.src) {
+      const heading = el.querySelector ? el.querySelector('h3, h4') : null;
+      return {
+        src: img.src,
+        caption: (heading && heading.textContent.trim()) || img.alt || ''
+      };
+    }
+
+    return null;
+  }
+
+  function resolveGalleryForLightbox(clickedSrc, fallbackCaption, triggerEl) {
+    const normClicked = normalizeImgUrl(clickedSrc);
+
+    // Prioridad 1: Galería general de sede (#bento-container)
+    const bentoContainer = document.getElementById('bento-container');
+    if (bentoContainer) {
+      const visibleCards = Array.from(bentoContainer.querySelectorAll('.bento-card')).filter(
+        card => card.style.display !== 'none'
+      );
+      const bentoItems = visibleCards
+        .map(extractLightboxItemFromElement)
+        .filter(item => item && item.src);
+
+      const triggeredInBento = Boolean(triggerEl && bentoContainer.contains(triggerEl));
+      const matchedIdx = bentoItems.findIndex(item => normalizeImgUrl(item.src) === normClicked);
+
+      if (triggeredInBento || matchedIdx !== -1) {
+        if (matchedIdx !== -1) {
+          return { items: bentoItems, index: matchedIdx };
+        }
+      }
+    }
+
+    // Prioridad 2: Misma sección de galería (p. ej. Home, Gastronomía, Club Palma Real)
+    let scopeSection = null;
+    if (triggerEl && triggerEl.closest) {
+      scopeSection = triggerEl.closest('section');
+    }
+    if (!scopeSection) {
+      const candidates = Array.from(document.querySelectorAll('[onclick*="openLightbox("], [data-lightbox-src]')).filter(
+        el => !el.closest('#suite-modal')
+      );
+      const matchedEl = candidates.find(el => {
+        const parsed = extractLightboxItemFromElement(el);
+        return parsed && normalizeImgUrl(parsed.src) === normClicked;
+      });
+      if (matchedEl && matchedEl.closest) {
+        scopeSection = matchedEl.closest('section');
+      }
+    }
+
+    if (scopeSection) {
+      const sectionTriggers = Array.from(
+        scopeSection.querySelectorAll('[onclick*="openLightbox("], [data-lightbox-src]')
+      ).filter(el => !el.closest('#suite-modal') && el.style.display !== 'none');
+
+      const seen = new Set();
+      const sectionItems = [];
+      sectionTriggers.forEach(el => {
+        const item = extractLightboxItemFromElement(el);
+        if (item && item.src) {
+          const key = normalizeImgUrl(item.src);
+          if (!seen.has(key)) {
+            seen.add(key);
+            sectionItems.push(item);
+          }
+        }
+      });
+
+      const idx = sectionItems.findIndex(item => normalizeImgUrl(item.src) === normClicked);
+      if (idx !== -1 && sectionItems.length > 0) {
+        return { items: sectionItems, index: idx };
+      }
+    }
+
+    return {
+      items: [{ src: clickedSrc, caption: fallbackCaption }],
+      index: 0
+    };
+  }
+
+  function ensureLightboxControls(modal) {
+    if (!modal) return;
+
+    // Asegurar cierre al hacer clic en el fondo oscuro
+    if (!modal.dataset.backdropBound) {
+      modal.dataset.backdropBound = 'true';
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+          window.closeLightbox();
+        }
+      });
+    }
+
+    // Contador superior izquierdo (ej. 2 / 5)
+    if (!modal.querySelector('#lightbox-counter')) {
+      const counterEl = document.createElement('div');
+      counterEl.id = 'lightbox-counter';
+      counterEl.className = 'hidden absolute top-4 left-4 sm:top-6 sm:left-6 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-white/90 text-xs font-mono tracking-wider z-20 select-none';
+      modal.appendChild(counterEl);
+    }
+
+    // Botón Flecha Izquierda
+    if (!modal.querySelector('#lightbox-prev')) {
+      const prevBtn = document.createElement('button');
+      prevBtn.id = 'lightbox-prev';
+      prevBtn.type = 'button';
+      prevBtn.setAttribute('aria-label', 'Fotografía anterior');
+      prevBtn.setAttribute('title', 'Anterior (←)');
+      prevBtn.className = 'hidden absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/10 hover:bg-white/25 backdrop-blur-md border border-white/15 text-white items-center justify-center transition-all active:scale-95 z-20 focus:outline-none cursor-pointer';
+      prevBtn.innerHTML = '<i class="fa-solid fa-chevron-left text-base"></i>';
+      prevBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.navigateLightbox(-1);
+      });
+      modal.appendChild(prevBtn);
+    }
+
+    // Botón Flecha Derecha
+    if (!modal.querySelector('#lightbox-next')) {
+      const nextBtn = document.createElement('button');
+      nextBtn.id = 'lightbox-next';
+      nextBtn.type = 'button';
+      nextBtn.setAttribute('aria-label', 'Siguiente fotografía');
+      nextBtn.setAttribute('title', 'Siguiente (→)');
+      nextBtn.className = 'hidden absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/10 hover:bg-white/25 backdrop-blur-md border border-white/15 text-white items-center justify-center transition-all active:scale-95 z-20 focus:outline-none cursor-pointer';
+      nextBtn.innerHTML = '<i class="fa-solid fa-chevron-right text-base"></i>';
+      nextBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.navigateLightbox(1);
+      });
+      modal.appendChild(nextBtn);
+    }
+
+    // Soporte gestual táctil (swipe) en móvil
+    if (!modal.dataset.swipeBound) {
+      modal.dataset.swipeBound = 'true';
+      let lbTouchStartX = 0;
+      modal.addEventListener('touchstart', (e) => {
+        if (e.changedTouches && e.changedTouches[0]) {
+          lbTouchStartX = e.changedTouches[0].screenX;
+        }
+      }, { passive: true });
+      modal.addEventListener('touchend', (e) => {
+        if (!isLightboxOpen() || lightboxItems.length <= 1) return;
+        if (e.changedTouches && e.changedTouches[0]) {
+          const diff = e.changedTouches[0].screenX - lbTouchStartX;
+          if (diff > 45) window.navigateLightbox(-1);
+          else if (diff < -45) window.navigateLightbox(1);
+        }
+      }, { passive: true });
+    }
+  }
+
+  function renderLightboxSlide() {
+    const modernModal = document.getElementById('lightbox-modal');
+    if (!modernModal || lightboxItems.length === 0) return;
+
+    const current = lightboxItems[lightboxIndex] || lightboxItems[0];
+    const imgEl = modernModal.querySelector('#lightbox-img') || document.getElementById('lightbox-img');
+    const captionEl = modernModal.querySelector('#lightbox-caption') || document.getElementById('lightbox-caption');
+    const counterEl = modernModal.querySelector('#lightbox-counter');
+    const prevBtn = modernModal.querySelector('#lightbox-prev');
+    const nextBtn = modernModal.querySelector('#lightbox-next');
+
+    if (imgEl) {
+      imgEl.src = current.src;
+      imgEl.alt = current.caption || 'Vista ampliada';
+    }
+
+    if (captionEl) {
+      captionEl.textContent = current.caption || '';
+      if (current.caption) {
+        captionEl.classList.remove('hidden');
+      } else {
+        captionEl.classList.add('hidden');
+      }
+    }
+
+    const hasMultiple = lightboxItems.length > 1;
+    if (counterEl) {
+      if (hasMultiple) {
+        counterEl.textContent = `${lightboxIndex + 1} / ${lightboxItems.length}`;
+        counterEl.classList.remove('hidden');
+      } else {
+        counterEl.classList.add('hidden');
+      }
+    }
+
+    [prevBtn, nextBtn].forEach(btn => {
+      if (!btn) return;
+      if (hasMultiple) {
+        btn.classList.remove('hidden');
+        btn.classList.add('flex');
+      } else {
+        btn.classList.add('hidden');
+        btn.classList.remove('flex');
+      }
+    });
+  }
+
+  window.navigateLightbox = function(dir) {
+    if (!isLightboxOpen() || lightboxItems.length <= 1) return;
+    lightboxIndex = (lightboxIndex + dir + lightboxItems.length) % lightboxItems.length;
+    renderLightboxSlide();
+  };
+
+  window.openLightbox = function(srcOrEl, title = '', desc = '', explicitItems = null, explicitIndex = null) {
     let src = '';
     let captionText = '';
+    let triggerEl = null;
 
     if (typeof srcOrEl === 'string') {
       src = srcOrEl;
       captionText = title ? (desc ? `${title} — ${desc}` : title) : '';
+      if (typeof window.event !== 'undefined' && window.event && window.event.target) {
+        triggerEl = window.event.target;
+      }
     } else if (srcOrEl && srcOrEl.tagName === 'IMG') {
       src = srcOrEl.src;
       captionText = title || srcOrEl.alt || '';
+      triggerEl = srcOrEl;
     } else if (srcOrEl && srcOrEl.querySelector) {
       const img = srcOrEl.querySelector('img');
       if (img) {
         src = img.src;
         captionText = title || img.alt || '';
       }
+      triggerEl = srcOrEl;
     }
 
     if (!src) return;
@@ -583,18 +887,23 @@ function initKarinaSite() {
     // Caso A: Modal moderno con transiciones (lightbox-modal)
     const modernModal = document.getElementById('lightbox-modal');
     if (modernModal) {
-      const imgEl = modernModal.querySelector('#lightbox-img') || document.getElementById('lightbox-img');
-      const captionEl = modernModal.querySelector('#lightbox-caption') || document.getElementById('lightbox-caption');
-      
-      if (imgEl) imgEl.src = src;
-      if (captionEl) {
-        captionEl.textContent = captionText;
-        if (captionText) {
-          captionEl.classList.remove('hidden');
+      ensureLightboxControls(modernModal);
+
+      if (Array.isArray(explicitItems) && explicitItems.length > 0) {
+        lightboxItems = explicitItems;
+        if (typeof explicitIndex === 'number' && explicitIndex >= 0 && explicitIndex < explicitItems.length) {
+          lightboxIndex = explicitIndex;
         } else {
-          captionEl.classList.add('hidden');
+          const foundIdx = explicitItems.findIndex(item => normalizeImgUrl(item.src) === normalizeImgUrl(src));
+          lightboxIndex = foundIdx !== -1 ? foundIdx : 0;
         }
+      } else {
+        const resolved = resolveGalleryForLightbox(src, captionText, triggerEl);
+        lightboxItems = resolved.items;
+        lightboxIndex = resolved.index;
       }
+
+      renderLightboxSlide();
 
       modernModal.classList.remove('opacity-0', 'pointer-events-none');
       modernModal.classList.add('opacity-100');
@@ -638,7 +947,18 @@ function initKarinaSite() {
       }
     }
 
-    document.body.style.overflow = '';
+    // Mantener bloqueo de scroll si un modal subyacente sigue abierto (ej. Modal de Suites)
+    const suiteModal = document.getElementById('suite-modal');
+    const sedeModal = document.getElementById('sede-modal');
+    const menuOpen = immersiveMenu && !immersiveMenu.classList.contains('opacity-0');
+    const hasUnderlyingModal =
+      (suiteModal && suiteModal.classList.contains('is-open')) ||
+      (sedeModal && sedeModal.classList.contains('is-open')) ||
+      menuOpen;
+
+    if (!hasUnderlyingModal) {
+      document.body.style.overflow = '';
+    }
   };
 
 
@@ -817,7 +1137,6 @@ function initKarinaSite() {
         { src: 'https://sdwxibeicptfevccvjmt.supabase.co/storage/v1/object/public/Assets/Suite-Estandar-Maturin/Suite-Estandar-Maturin-Main.webp', tag: 'Vista Principal / Dormitorio' },
         { src: 'https://sdwxibeicptfevccvjmt.supabase.co/storage/v1/object/public/Assets/Suite-Estandar-Maturin/Suite-Estandar-Maturin-Comedor.webp', tag: 'Área de Comedor' },
         { src: 'https://sdwxibeicptfevccvjmt.supabase.co/storage/v1/object/public/Assets/Suite-Estandar-Maturin/Suite-Estandar-Maturin-3.webp', tag: 'Ambiente Integrado' },
-        { src: 'https://sdwxibeicptfevccvjmt.supabase.co/storage/v1/object/public/Assets/Suite-Estandar-maturin-2.webp', tag: 'Espacio de Descanso' },
         { src: 'https://sdwxibeicptfevccvjmt.supabase.co/storage/v1/object/public/Assets/Suite-Estandar-Maturin/Suite-Estandar-Maturin-Sala-Comedor-2.webp', tag: 'Sala y Comedor' },
         { src: 'https://sdwxibeicptfevccvjmt.supabase.co/storage/v1/object/public/Assets/Suite-Estandar-Maturin/Suite-Estandar-Maturin-Sala-Comedor.webp', tag: 'Sala de Estar Integrada' }
       ]
@@ -1030,16 +1349,31 @@ function initKarinaSite() {
     }
   ];
 
-  let activeModalSuites = catalogSuitesData;
-  let activeModalSuiteIndex = 0;
-
   function detectCurrentSede() {
     const path = window.location.pathname.toLowerCase();
     if (path.includes('maturin')) return 'maturin';
-    if (path.includes('el-tigre')) return 'el-tigre';
+    if (path.includes('el-tigre') || path.includes('guanipa')) return 'el-tigre';
     if (path.includes('punta-de-mata')) return 'punta-de-mata';
     return null;
   }
+
+  function normalizeSuiteId(id) {
+    if (!id) return id;
+    const aliases = {
+      'premium-el-tigre': 'premium-eltigre',
+      'estandar-el-tigre': 'estandar-eltigre',
+      'premium-punta-de-mata': 'premium-ptamata',
+      'estandar-punta-de-mata': 'estandar-ptamata'
+    };
+    return aliases[id] || id;
+  }
+
+  const initialPageSede = detectCurrentSede();
+  let activeModalSuites = initialPageSede
+    ? catalogSuitesData.filter(s => s.sede === initialPageSede)
+    : catalogSuitesData;
+  let activeModalSuiteIndex = 0;
+  let activeModalGalleryIndex = 0;
 
   // Soporte de filtro por URL param (?sede=maturin, etc.)
   const urlParams = new URLSearchParams(window.location.search);
@@ -1086,41 +1420,60 @@ function initKarinaSite() {
   };
 
   window.openSuiteModalById = function(id) {
-    const targetSuite = catalogSuitesData.find(s => s.id === id);
+    const canonicalId = normalizeSuiteId(id);
+    const targetSuite = catalogSuitesData.find(s => s.id === canonicalId);
     if (!targetSuite) return;
 
-    // Aislamiento estricto por sede:
+    // Aislamiento estricto por sede activa:
     const pageSede = detectCurrentSede();
-    const filterSedeEl = document.getElementById('filter-sede');
-    const filterSedeVal = filterSedeEl ? filterSedeEl.value : null;
+    const targetSede = pageSede || targetSuite.sede;
 
-    let targetSede = targetSuite.sede;
-    if (pageSede) {
-      targetSede = pageSede;
-    } else if (filterSedeVal && filterSedeVal !== 'all') {
-      targetSede = filterSedeVal;
-    }
-
-    // Filtrar array a las suites de esa sede
+    // Filtrar arreglo exclusivamente a las suites de la sede activa
     activeModalSuites = catalogSuitesData.filter(s => s.sede === targetSede);
     if (activeModalSuites.length === 0) {
       activeModalSuites = [targetSuite];
     }
 
-    const idx = activeModalSuites.findIndex(s => s.id === id);
+    const idx = activeModalSuites.findIndex(s => s.id === canonicalId);
     activeModalSuiteIndex = idx !== -1 ? idx : 0;
+    activeModalGalleryIndex = 0;
     updateSuiteModalData();
 
     const modal = document.getElementById('suite-modal');
     if (modal) {
+      modal.dataset.sede = targetSede;
+      modal.dataset.tarifa = targetSuite.tarifa_usd || '';
       modal.classList.add('is-open');
       document.body.style.overflow = 'hidden';
     }
   };
 
+  function updateSuiteModalThumbActiveState() {
+    const suite = activeModalSuites[activeModalSuiteIndex];
+    const thumbContainer = document.getElementById('suite-modal-thumbnails');
+    if (!thumbContainer || !suite) return;
+
+    const isBlue = suite.sede === 'punta-de-mata';
+    const activeClasses = isBlue
+      ? ['ring-2', 'ring-karina-blue', 'border-karina-blue', 'opacity-100']
+      : ['ring-2', 'ring-karina-mustard', 'border-karina-mustard', 'opacity-100'];
+    const inactiveClasses = ['border-black/10', 'opacity-75', 'hover:opacity-100'];
+
+    thumbContainer.querySelectorAll('.suite-modal-thumb').forEach((btn, idx) => {
+      btn.classList.remove('ring-2', 'ring-karina-blue', 'border-karina-blue', 'ring-karina-mustard', 'border-karina-mustard', 'opacity-100', 'border-black/10', 'opacity-75', 'hover:opacity-100');
+      if (idx === activeModalGalleryIndex) {
+        btn.classList.add(...activeClasses);
+      } else {
+        btn.classList.add(...inactiveClasses);
+      }
+    });
+  }
+
   function updateSuiteModalData() {
     const suite = activeModalSuites[activeModalSuiteIndex];
     if (!suite) return;
+
+    activeModalGalleryIndex = 0;
 
     const titleEl = document.getElementById('suite-modal-title');
     const descEl = document.getElementById('suite-modal-desc');
@@ -1144,14 +1497,15 @@ function initKarinaSite() {
     }
 
     if (descEl) descEl.textContent = suite.desc;
-    if (imgEl) imgEl.src = suite.image;
-    if (tagEl) tagEl.textContent = suite.gallery?.[0]?.tag || 'Vista Principal';
+    const initialPhoto = suite.gallery && suite.gallery.length > 0 ? suite.gallery[0] : { src: suite.image, tag: 'Vista Principal' };
+    if (imgEl) imgEl.src = initialPhoto.src;
+    if (tagEl) tagEl.textContent = initialPhoto.tag || 'Vista Principal';
 
     const currentNum = String(activeModalSuiteIndex + 1).padStart(2, '0');
     const totalNum = String(activeModalSuites.length).padStart(2, '0');
     if (counterEl) counterEl.textContent = `${currentNum} / ${totalNum}`;
 
-    // Renderizar desglose de tarifas y ocupación si existe el contenedor o crearlo
+    // Renderizar desglose de tarifas y ocupación
     if (breakdownEl && suite.breakdown) {
       breakdownEl.innerHTML = `
         <div class="bg-black/[0.03] rounded-2xl p-3.5 border border-black/5 space-y-2">
@@ -1175,31 +1529,48 @@ function initKarinaSite() {
       `;
     }
 
+    const accentIconColor = suite.sede === 'punta-de-mata' ? 'text-karina-blue' : 'text-karina-mustard';
     if (amenitiesEl && suite.amenities) {
       amenitiesEl.innerHTML = suite.amenities.map(a => `
         <div class="flex items-start gap-2 text-xs text-karina-charcoal/80">
-          <i class="fa-regular fa-circle-check text-karina-mustard text-xs mt-0.5 shrink-0"></i>
+          <i class="fa-regular fa-circle-check ${accentIconColor} text-xs mt-0.5 shrink-0"></i>
           <span class="leading-tight">${a}</span>
         </div>
       `).join('');
     }
 
     if (thumbContainer && suite.gallery && suite.gallery.length > 0) {
-      const cols = suite.gallery.length >= 7 ? 7 : (suite.gallery.length > 4 ? 6 : 4);
-      thumbContainer.className = `grid grid-cols-${cols} gap-2`;
-      thumbContainer.innerHTML = suite.gallery.map(item => `
-        <button onclick="setSuiteModalImg('${item.src}', '${item.tag}')" class="h-14 sm:h-16 rounded-xl overflow-hidden border border-black/10 focus:ring-2 focus:ring-karina-mustard transition-transform active:scale-95 group" title="${item.tag}">
-          <img src="${item.src}" alt="${item.tag}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+      thumbContainer.className = 'grid gap-2';
+      thumbContainer.style.gridTemplateColumns = `repeat(${suite.gallery.length}, minmax(0, 1fr))`;
+      thumbContainer.innerHTML = suite.gallery.map((item, idx) => `
+        <button type="button" onclick="setSuiteModalImg(${idx})" class="suite-modal-thumb h-14 sm:h-16 rounded-xl overflow-hidden border transition-all active:scale-95 group cursor-zoom-in" title="${item.tag}">
+          <img src="${item.src}" alt="${item.tag}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 cursor-zoom-in">
         </button>
       `).join('');
+      updateSuiteModalThumbActiveState();
     }
   }
 
   window.navigateSuiteInModal = function(dir) {
+    // Asegurar segmentación estricta si estamos en una página de sede
+    const pageSede = detectCurrentSede();
+    if (pageSede) {
+      const sedeSuites = catalogSuitesData.filter(s => s.sede === pageSede);
+      if (sedeSuites.length > 0 && activeModalSuites.some(s => s.sede !== pageSede)) {
+        activeModalSuites = sedeSuites;
+        activeModalSuiteIndex = 0;
+      }
+    }
+
     const total = activeModalSuites.length;
     if (total <= 1) return;
     activeModalSuiteIndex = (activeModalSuiteIndex + dir + total) % total;
-    
+
+    // Sincronizar tarjeta de suite de fondo en páginas de sede
+    if (pageSede && typeof window.switchSuiteView === 'function') {
+      window.switchSuiteView(activeModalSuiteIndex + 1);
+    }
+
     const wrapper = document.getElementById('suite-modal-wrapper');
     if (wrapper) wrapper.style.opacity = '0.3';
     setTimeout(() => {
@@ -1208,21 +1579,60 @@ function initKarinaSite() {
     }, 120);
   };
 
-  window.setSuiteModalImg = function(src, tag) {
+  window.setSuiteModalImg = function(srcOrIdx, tag) {
+    const suite = activeModalSuites[activeModalSuiteIndex];
     const imgEl = document.getElementById('suite-modal-main-img');
     const tagEl = document.getElementById('suite-modal-tag');
-    if (imgEl) imgEl.src = src;
+
+    if (typeof srcOrIdx === 'number' && suite && suite.gallery && suite.gallery[srcOrIdx]) {
+      activeModalGalleryIndex = srcOrIdx;
+      const photo = suite.gallery[srcOrIdx];
+      if (imgEl) imgEl.src = photo.src;
+      if (tagEl && photo.tag) tagEl.textContent = photo.tag;
+      updateSuiteModalThumbActiveState();
+      return;
+    }
+
+    if (imgEl && typeof srcOrIdx === 'string') imgEl.src = srcOrIdx;
     if (tagEl && tag) tagEl.textContent = tag;
+    if (suite && suite.gallery && typeof srcOrIdx === 'string') {
+      const idx = suite.gallery.findIndex(item => normalizeImgUrl(item.src) === normalizeImgUrl(srcOrIdx));
+      if (idx !== -1) {
+        activeModalGalleryIndex = idx;
+        updateSuiteModalThumbActiveState();
+      }
+    }
   };
 
   window.openSuiteModalMainLightbox = function() {
+    const suite = activeModalSuites[activeModalSuiteIndex];
     const imgEl = document.getElementById('suite-modal-main-img');
     const titleEl = document.getElementById('suite-modal-title');
     const tagEl = document.getElementById('suite-modal-tag');
+
+    // Aislamiento estricto: navegar exclusivamente entre las fotos de la suite activa
+    if (suite && Array.isArray(suite.gallery) && suite.gallery.length > 0) {
+      const suiteItems = suite.gallery.map(item => ({
+        src: item.src,
+        caption: `${suite.title} (${suite.sedeName}) — ${item.tag}`
+      }));
+
+      let startIdx = activeModalGalleryIndex;
+      if (imgEl && imgEl.src) {
+        const matchedIdx = suiteItems.findIndex(item => normalizeImgUrl(item.src) === normalizeImgUrl(imgEl.src));
+        if (matchedIdx !== -1) startIdx = matchedIdx;
+      }
+      if (startIdx < 0 || startIdx >= suiteItems.length) startIdx = 0;
+
+      const activePhoto = suite.gallery[startIdx];
+      window.openLightbox(activePhoto.src, `${suite.title} (${suite.sedeName})`, activePhoto.tag, suiteItems, startIdx);
+      return;
+    }
+
     if (imgEl && imgEl.src) {
-      const title = titleEl ? titleEl.textContent : 'Suite Kariña';
-      const tag = tagEl ? tagEl.textContent : '';
-      openLightbox(imgEl.src, title, tag);
+      const title = titleEl ? titleEl.textContent.trim() : 'Suite Kariña';
+      const tag = tagEl ? tagEl.textContent.trim() : '';
+      window.openLightbox(imgEl.src, title, tag, [{ src: imgEl.src, caption: tag ? `${title} — ${tag}` : title }], 0);
     }
   };
 
@@ -2662,14 +3072,6 @@ function initKarinaSite() {
   };
 
   setupPalmaRealCarousel();
-
-  // Cerrar modales al presionar Escape
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      window.closeGastronomiaMenu();
-      window.closeLightbox();
-    }
-  });
 
 
 

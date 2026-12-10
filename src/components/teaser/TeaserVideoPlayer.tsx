@@ -57,7 +57,7 @@ interface TeaserVideoPlayerProps {
 export function TeaserVideoPlayer({
   initialEpisodeId = 3,
   episodes = EPISODES_DATA,
-  showChaptersList = true,
+  showChaptersList = false,
 }: TeaserVideoPlayerProps) {
   // Inicializa con Episodio 3 (Gran Lanzamiento) por defecto
   const defaultEpisode = episodes.find((e) => e.id === initialEpisodeId) || episodes[episodes.length - 1] || episodes[0];
